@@ -1,0 +1,241 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>公司介绍展示平台</title>
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+    <div id="app">
+        <header class="header">
+            <h1>公司介绍展示平台</h1>
+            <p>探索不同行业的优秀企业</p>
+            <div class="header-actions">
+                <button class="data-btn" @click="clearAllData" title="清除所有数据，恢复默认">
+                    🔄 重置数据
+                </button>
+                <span class="data-status">
+                    💾 数据已自动保存
+                </span>
+            </div>
+        </header>
+
+        <main class="main-content">
+            <!-- 分类选择器 -->
+            <section class="category-section">
+                <div class="section-header">
+                    <h2>选择行业分类</h2>
+                    <button class="add-btn" @click="showAddCategoryModal = true">
+                        + 添加分类
+                    </button>
+                </div>
+                <div class="category-tabs">
+                    <button 
+                        v-for="category in categories" 
+                        :key="category.id"
+                        :class="['category-tab', { active: selectedCategory === category.id }]"
+                        @click="selectCategory(category.id)"
+                    >
+                        {{ category.name }}
+                    </button>
+                </div>
+            </section>
+
+            <!-- 公司列表 -->
+            <section class="companies-section">
+                <div class="section-header">
+                    <h2>{{ currentCategoryName }}</h2>
+                    <div class="header-buttons">
+                        <button class="add-btn" @click="showAddCompanyModal = true">
+                            + 添加公司
+                        </button>
+                        <button 
+                            v-if="filteredCompanies.length > 0" 
+                            class="edit-btn" 
+                            @click="showEditMode = !showEditMode"
+                        >
+                            {{ showEditMode ? '完成编辑' : '编辑公司' }}
+                        </button>
+                    </div>
+                </div>
+                
+                <div class="companies-grid">
+                    <div 
+                        v-for="company in filteredCompanies" 
+                        :key="company.id"
+                        :class="['company-card', { 'edit-mode': showEditMode }]"
+                        @click="!showEditMode && selectCompany(company)"
+                    >
+                        <div class="company-logo">
+                            <img :src="company.logo" :alt="company.name">
+                        </div>
+                        <div class="company-info">
+                            <h3>{{ company.name }}</h3>
+                            <p class="company-tagline">{{ company.tagline }}</p>
+                            <div class="company-tags">
+                                <span v-for="tag in company.tags" :key="tag" class="tag">
+                                    {{ tag }}
+                                </span>
+                            </div>
+                        </div>
+                        <div v-if="showEditMode" class="company-actions">
+                            <button class="action-btn edit" @click="editCompany(company)">
+                                编辑
+                            </button>
+                            <button class="action-btn delete" @click="deleteCompany(company.id)">
+                                删除
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </section>
+        </main>
+
+        <!-- 公司详情模态框 -->
+        <div v-if="selectedCompany" class="modal-overlay" @click="closeCompanyDetail">
+            <div class="modal-content company-detail" @click.stop>
+                <button class="close-btn" @click="closeCompanyDetail">×</button>
+                <div class="company-header">
+                    <img :src="selectedCompany.logo" :alt="selectedCompany.name" class="detail-logo">
+                    <div class="company-title">
+                        <h2>{{ selectedCompany.name }}</h2>
+                        <p class="tagline">{{ selectedCompany.tagline }}</p>
+                    </div>
+                </div>
+                <div class="company-description">
+                    <h3>公司简介</h3>
+                    <p>{{ selectedCompany.description }}</p>
+                </div>
+                <div class="company-details">
+                    <div class="detail-item">
+                        <h4>成立时间</h4>
+                        <p>{{ selectedCompany.founded }}</p>
+                    </div>
+                    <div class="detail-item">
+                        <h4>总部地点</h4>
+                        <p>{{ selectedCompany.location }}</p>
+                    </div>
+                    <div class="detail-item">
+                        <h4>主要业务</h4>
+                        <p>{{ selectedCompany.business }}</p>
+                    </div>
+                </div>
+                <div class="company-tags-section">
+                    <h4>标签</h4>
+                    <div class="tags">
+                        <span v-for="tag in selectedCompany.tags" :key="tag" class="tag">
+                            {{ tag }}
+                        </span>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 添加/编辑公司模态框 -->
+        <div v-if="showAddCompanyModal" class="modal-overlay" @click="closeCompanyModal">
+            <div class="modal-content add-company" @click.stop>
+                <button class="close-btn" @click="closeCompanyModal">×</button>
+                <h2>{{ editingCompany ? '编辑公司' : '添加新公司' }}</h2>
+                <form @submit.prevent="editingCompany ? updateCompany() : addCompany()">
+                    <div class="form-group">
+                        <label>公司名称</label>
+                        <input v-model="newCompany.name" type="text" required>
+                    </div>
+                    <div class="form-group">
+                        <label>公司标语</label>
+                        <input v-model="newCompany.tagline" type="text" required>
+                    </div>
+                    <div class="form-group">
+                        <label>所属分类</label>
+                        <select v-model="newCompany.categoryId" required>
+                            <option v-for="category in categories" :key="category.id" :value="category.id">
+                                {{ category.name }}
+                            </option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label>成立时间</label>
+                        <input v-model="newCompany.founded" type="text" required>
+                    </div>
+                    <div class="form-group">
+                        <label>总部地点</label>
+                        <input v-model="newCompany.location" type="text" required>
+                    </div>
+                    <div class="form-group">
+                        <label>主要业务</label>
+                        <input v-model="newCompany.business" type="text" required>
+                    </div>
+                    <div class="form-group">
+                        <label>公司简介</label>
+                        <textarea v-model="newCompany.description" rows="4" required></textarea>
+                    </div>
+                    <div class="form-group">
+                        <label>标签（用逗号分隔）</label>
+                        <input v-model="newCompany.tagsInput" type="text" placeholder="创新, 领先, 专业">
+                    </div>
+                    <div class="form-group">
+                        <label>公司Logo</label>
+                        <div class="logo-upload">
+                            <input 
+                                type="file" 
+                                @change="handleLogoUpload" 
+                                accept="image/*"
+                                ref="logoInput"
+                                style="display: none;"
+                            >
+                            <button type="button" class="upload-btn" @click="$refs.logoInput.click()">
+                                选择图片
+                            </button>
+                            <div v-if="logoPreview" class="logo-preview">
+                                <img :src="logoPreview" alt="Logo预览">
+                                <button type="button" class="remove-logo" @click="removeLogo">×</button>
+                            </div>
+                            <input v-model="newCompany.logo" type="hidden" required>
+                        </div>
+                    </div>
+                    <button type="submit" class="submit-btn">
+                        {{ editingCompany ? '更新公司' : '添加公司' }}
+                    </button>
+                </form>
+            </div>
+        </div>
+
+        <!-- 确认删除模态框 -->
+        <div v-if="showDeleteModal" class="modal-overlay" @click="showDeleteModal = false">
+            <div class="modal-content delete-confirm" @click.stop>
+                <button class="close-btn" @click="showDeleteModal = false">×</button>
+                <h2>确认删除</h2>
+                <p>您确定要删除公司 "{{ companyToDelete?.name }}" 吗？此操作无法撤销。</p>
+                <div class="delete-actions">
+                    <button class="cancel-btn" @click="showDeleteModal = false">取消</button>
+                    <button class="confirm-delete-btn" @click="confirmDelete">确认删除</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- 添加分类模态框 -->
+        <div v-if="showAddCategoryModal" class="modal-overlay" @click="showAddCategoryModal = false">
+            <div class="modal-content add-category" @click.stop>
+                <button class="close-btn" @click="showAddCategoryModal = false">×</button>
+                <h2>添加新分类</h2>
+                <form @submit.prevent="addCategory">
+                    <div class="form-group">
+                        <label>分类名称</label>
+                        <input v-model="newCategory.name" type="text" required placeholder="例如：教育">
+                    </div>
+                    <div class="form-group">
+                        <label>分类ID（英文，用于系统识别）</label>
+                        <input v-model="newCategory.id" type="text" required placeholder="例如：education" pattern="[a-z0-9_-]+">
+                        <small>只能包含小写字母、数字、下划线和连字符</small>
+                    </div>
+                    <button type="submit" class="submit-btn">添加分类</button>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://unpkg.com/vue@3/dist/vue.global.js"></script>
+    <script src="script.js"></script>
+</body>
+</html>
